@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where did the usage come from?</title>
+<meta name="description" content="An account usage bridge for a usage-based AI platform, and a data agent evaluated with and without a semantic layer. Synthetic data.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="viz-root">
+
+<header class="top">
+  <div class="wrap">
+    <p class="eyebrow">Usage analytics · synthetic data</p>
+    <h1>Where did the usage come from?</h1>
+    <p class="lede">For a usage-based AI platform, an account's total usage says little. The same +40% can be a new team
+      starting, one team running far more evals, a team quietly leaving while another arrives, growth inside a prepaid
+      commit, or CI pipelines. This page breaks every account's monthly change into those parts, and shows how well a
+      data agent answers business questions with and without governed metric definitions.</p>
+    <nav class="toc">
+      <a href="#explorer">Account explorer</a>
+      <a href="#accounts">All accounts</a>
+      <a href="#agent">Testing the data agent</a>
+      <a href="#how">How it works</a>
+      <a href="https://github.com/pragneshanekal/braintrust-usage-agent">Code on GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="question">
+    <h2>The question</h2>
+    <table class="plain">
+      <thead><tr><th>What happened inside the account</th><th>What it means</th><th>Who acts</th></tr></thead>
+      <tbody>
+        <tr><td>A new team started building</td><td>The product is spreading inside the account</td><td>Sales</td></tr>
+        <tr><td>One team ran far more evals</td><td>Deep use, concentrated in one team</td><td>Customer success</td></tr>
+        <tr><td>One team left, another started</td><td>The total hides a lost team</td><td>Customer success</td></tr>
+        <tr><td>Usage rose inside a prepaid commit</td><td>No revenue change yet; renewal signal</td><td>Finance</td></tr>
+        <tr><td>CI pipelines ran more</td><td>Machine traffic, not adoption</td><td>Nobody, but don't call it growth</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <div class="filters" id="filters" role="group" aria-label="Filters">
+    <label>Account
+      <select id="f-account"></select>
+    </label>
+    <label>Month
+      <select id="f-month"></select>
+    </label>
+    <div class="seg" role="radiogroup" aria-label="Team definition">
+      <span class="seg-label">Team definition</span>
+      <button type="button" role="radio" data-def="project" aria-checked="true">Each project</button>
+      <button type="button" role="radio" data-def="lineage" aria-checked="false">Project lineage</button>
+    </div>
+  </div>
+
+  <section id="explorer">
+    <h2>Account explorer</h2>
+    <p class="story" id="story" hidden></p>
+
+    <div class="tiles" id="tiles"></div>
+
+    <div class="grid2">
+      <figure class="card">
+        <figcaption>
+          <h3>Usage bridge, GB</h3>
+          <p class="sub" id="bridge-sub"></p>
+        </figcaption>
+        <div class="chart" id="chart-bridge"></div>
+      </figure>
+      <figure class="card">
+        <figcaption>
+          <h3>Why teams that continued changed, GB</h3>
+          <p class="sub">The change of teams active in both months, split exactly into its parts.</p>
+        </figcaption>
+        <div class="chart" id="chart-effects"></div>
+      </figure>
+    </div>
+
+    <figure class="card">
+      <figcaption>
+        <h3>Monthly usage, GB</h3>
+        <p class="sub">Click a month to select it.</p>
+      </figcaption>
+      <div class="legend" id="legend-usage"></div>
+      <div class="chart" id="chart-usage"></div>
+    </figure>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>Teams this month</h3>
+        <div class="table-wrap"><table class="data" id="team-table"></table></div>
+      </div>
+      <div class="card">
+        <h3>Usage is not revenue</h3>
+        <div id="revenue"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="accounts">
+    <h2>All accounts in <span id="acc-month"></span></h2>
+    <p class="sub">Sorted by usage change. Click an account to open it above. "Main driver" is the bridge component
+      with the largest effect; read it next to the bridge (Halcyon's driver is a new team, but a team also left).</p>
+    <div class="table-wrap"><table class="data sortable" id="acc-table"></table></div>
+  </section>
+
+  <section id="agent">
+    <h2>Testing the data agent</h2>
+    <p>The same Claude agent answered 31 business questions in three setups. Every answer is a structured submission
+      (a number or a label, the metrics and SQL used, or a clarifying question) and is scored automatically: right number
+      within 1%, right label, or a clarifying question when the question really needs one. Expected answers are computed
+      from the modeled tables at eval time, not typed in.</p>
+    <div class="table-wrap"><table class="data" id="eval-summary"></table></div>
+    <p class="note" id="eval-note"></p>
+
+    <div class="filters inline">
+      <label>Category <select id="q-cat"></select></label>
+      <label class="check"><input type="checkbox" id="q-miss"> Only questions some setup missed</label>
+    </div>
+    <div id="questions"></div>
+  </section>
+
+  <section id="how">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><strong>Synthetic sources.</strong> A seeded generator writes organizations, projects, users, ~270K usage
+        events, subscriptions and invoices, with planted stories (the accounts marked ★) and planted defects:
+        re-delivered events, late events, and a plan change that makes a date-range join match two plans.</li>
+      <li><strong>Cleaning.</strong> Keep the first delivery of each event; attribute usage to the month the work
+        happened; exclude the platform's internal org. 1 GB = 10<sup>9</sup> bytes.</li>
+      <li><strong>Teams.</strong> "Team" is not recorded, so two definitions run side by side: each project is a team, or
+        a new project started mostly by people from an existing project inherits that project's team.</li>
+      <li><strong>Team × month fact.</strong> Every team gets a status each month: new, returning, expansion,
+        contraction, flat, or stopped (the month after its last usage).</li>
+      <li><strong>Bridge.</strong> Per account: <em>this month = last month + new + returning + expansion −
+        contraction − stopped</em>. Continuing teams' change splits exactly (log-mean decomposition) into people, runs per
+        person, data per run and automation.</li>
+      <li><strong>Revenue.</strong> Invoiced revenue, consumption against the commit, and projected overage are kept
+        apart; every invoice is recomputed from usage and contract terms and must match.</li>
+      <li><strong>Semantic layer.</strong> About 30 governed metrics in MetricFlow, one definition each.</li>
+      <li><strong>Agent and evals.</strong> Claude answers through the metrics (or raw tables, as the baseline); a
+        Braintrust eval scores every answer.</li>
+    </ol>
+    <p class="note">All companies, people and numbers are synthetic. Plan shapes and prices are illustrative.
+      dbt tests check that the bridge adds up on every row, that the team bridge lands on account totals built straight
+      from events, and that every planted story is recovered.</p>
+  </section>
+
+</main>
+
+<footer class="wrap foot">
+  <a href="https://github.com/pragneshanekal/braintrust-usage-agent">github.com/pragneshanekal/braintrust-usage-agent</a>
+</footer>
+
+<div class="tooltip" id="tooltip" role="status" hidden></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 PY  := .venv/bin/python
 DBT := ../.venv/bin/dbt
 
-.PHONY: setup data dbt prove eval-dry eval all
+.PHONY: setup data dbt prove eval-dry eval all site
 
 setup:      ## Python env
 	uv venv -q .venv && uv pip install -q --python $(PY) -r requirements.txt
@@ -22,3 +22,6 @@ eval:       ## agent eval, all three context conditions (calls the Claude API)
 	$(PY) evals/run_eval.py
 
 all: data dbt prove eval-dry
+
+site:  ## export dashboard data to site/data.json (needs a built warehouse and an eval run)
+	.venv/bin/python scripts/export_site_data.py
