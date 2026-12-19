@@ -1,0 +1,36 @@
+version: 2
+models:
+  - name: dim_organization
+    description: One row per organization (the billing customer). Includes internal orgs, flagged.
+    columns:
+      - name: org_id
+        data_tests: [unique, not_null]
+  - name: dim_project
+    description: One row per project, with its lineage team (see int_project_lineage).
+    columns:
+      - name: project_id
+        data_tests: [unique, not_null]
+  - name: fct_org_month
+    description: Account usage per month from deduplicated events. Internal orgs excluded.
+  - name: fct_team_month
+    description: >
+      Grain team_definition x team_id x month. Active months plus the month a
+      team stops (status churned). Always filter team_definition.
+    columns:
+      - name: team_month_key
+        data_tests: [unique, not_null]
+      - name: team_definition
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [project, lineage]
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [baseline, new, reactivated, expansion, contraction, flat, churned]
+  - name: fct_account_usage_bridge
+    description: Account usage bridge per month, per team definition. end = start + new + reactivated + expansion + contraction + churned.
+  - name: fct_org_month_revenue
+    description: Invoiced revenue vs usage value and commit drawdown per account per month.

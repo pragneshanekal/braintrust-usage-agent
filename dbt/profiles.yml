@@ -1,0 +1,7 @@
+bt_usage:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: ../warehouse/bt.duckdb
+      threads: 4

@@ -1,0 +1,12 @@
+version: 2
+sources:
+  - name: raw
+    description: Landing zone. Every column arrives as text; staging casts.
+    tables:
+      - name: app_organizations
+      - name: app_projects
+      - name: app_users
+      - name: events_usage
+        description: One row per experiment run or log-ingest batch, as delivered by the event pipeline (at-least-once, so event_id can repeat).
+      - name: billing_subscriptions
+      - name: billing_invoice_lines

@@ -1,0 +1,41 @@
+name: bt_usage
+version: "1.0.0"
+profile: bt_usage
+config-version: 2
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # first and last full month in the analysis window
+  window_start: "2025-07-01"
+  window_end: "2026-11-30"
+  # usage that lands after this many days past month end is restated, not dropped
+  late_event_grace_days: 5
+  # illustrative Pro plan terms (enterprise terms live on each subscription row)
+  pro_platform_fee_usd: 249
+  pro_included_gb: 10
+  pro_overage_usd_per_gb: 3
+  # a continuing team whose usage moves less than this share is labeled flat
+  flat_band: 0.05
+  # a new project inherits an existing project's team when at least this share
+  # of its first-month users were active on that project in the prior 3 months
+  lineage_min_user_share: 0.5
+
+models:
+  bt_usage:
+    staging:
+      +materialized: view
+      +schema: staging
+    intermediate:
+      +materialized: table
+      +schema: intermediate
+    marts:
+      +materialized: table
+      +schema: marts
+    semantic:
+      +materialized: table
+      +schema: marts

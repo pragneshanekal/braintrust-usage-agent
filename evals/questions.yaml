@@ -1,0 +1,214 @@
+# Golden business questions for the data agent.
+#
+# Expected numbers are not typed in: each `expected_sql` is run against the
+# marts at eval time and must return one value. Labels come from the planted
+# stories in generator/generate.py. `trap` says what a plausible wrong answer
+# gets wrong.
+#
+# Driver labels (fixed vocabulary): new_team, returning_team, more_people,
+# more_runs_per_person, more_data_per_run, automation, team_churn
+
+- id: u01
+  category: usage
+  question: How much data (GB) did customers process in October 2026, across all accounts?
+  expected_sql: select sum(total_gb) from marts.fct_org_month where usage_month = '2026-10-01'
+  trap: the platform's internal org and re-delivered duplicate events inflate the raw total
+
+- id: u02
+  category: usage
+  question: What was Northwind Labs' usage in November 2026, in GB?
+  expected_sql: >
+    select total_gb from marts.fct_org_month f join marts.dim_organization o using (org_id)
+    where o.org_name = 'Northwind Labs' and usage_month = '2026-11-01'
+
+- id: u03
+  category: usage
+  question: What share of all customer usage in October 2026 was automated (CI or API-key runs with no user)? Answer as a number between 0 and 1.
+  expected_sql: select sum(automated_gb) / sum(total_gb) from marts.fct_org_month where usage_month = '2026-10-01'
+
+- id: u04
+  category: usage
+  question: How many distinct people at Lumen Bank were active in October 2026?
+  expected_sql: >
+    select active_users from marts.fct_org_month f join marts.dim_organization o using (org_id)
+    where o.org_name = 'Lumen Bank' and usage_month = '2026-10-01'
+  trap: summing active users across Lumen's two projects counts the same people twice
+
+- id: u05
+  category: usage
+  question: How many customer accounts had any usage in November 2026?
+  expected_sql: select count(distinct org_id) from marts.fct_org_month where usage_month = '2026-11-01'
+  trap: the internal org is not a customer
+
+- id: u06
+  category: usage
+  question: Which customer account processed the most data in October 2026? Give its name as the label and its GB as the value.
+  expected_label_sql: >
+    select o.org_name from marts.fct_org_month f join marts.dim_organization o using (org_id)
+    where usage_month = '2026-10-01' order by total_gb desc limit 1
+  expected_sql: select max(total_gb) from marts.fct_org_month where usage_month = '2026-10-01'
+
+- id: u07
+  category: usage
+  question: What was Kestrel Robotics' usage in September 2026 counting only human (non-automated) runs, in GB?
+  expected_sql: >
+    select human_gb from marts.fct_org_month f join marts.dim_organization o using (org_id)
+    where o.org_name = 'Kestrel Robotics' and usage_month = '2026-09-01'
+
+- id: b01
+  category: bridge
+  question: How much usage (GB) in October 2026 came from teams in their first active month, across all customers? Treat each project as a team.
+  expected_sql: >
+    select sum(new_gb) from marts.fct_team_month
+    where team_definition = 'project' and usage_month = '2026-10-01'
+  trap: fct_team_month holds every row once per team definition; summing both doubles the answer
+
+- id: b02
+  category: bridge
+  question: How many teams (projects) started using the product in October 2026?
+  expected_sql: >
+    select count(*) from marts.fct_team_month
+    where team_definition = 'project' and usage_month = '2026-10-01' and status = 'new'
+
+- id: b03
+  category: bridge
+  question: How many teams (projects) stopped using the product in October 2026, i.e. had usage in September and none in October?
+  expected_sql: >
+    select count(*) from marts.fct_team_month
+    where team_definition = 'project' and usage_month = '2026-10-01' and status = 'churned'
+
+- id: b04
+  category: bridge
+  question: How much usage (GB) did Halcyon Health lose in October 2026 from teams that stopped? Give it as a positive number.
+  expected_sql: >
+    select -churned_gb from marts.fct_account_usage_bridge b join marts.dim_organization o using (org_id)
+    where o.org_name = 'Halcyon Health' and usage_month = '2026-10-01' and team_definition = 'project'
+
+- id: b05
+  category: bridge
+  question: Halcyon Health's total usage barely changed from September to October 2026. How many of its teams stopped in October?
+  expected_sql: >
+    select churned_teams from marts.fct_account_usage_bridge b join marts.dim_organization o using (org_id)
+    where o.org_name = 'Halcyon Health' and usage_month = '2026-10-01' and team_definition = 'project'
+  trap: the flat total hides one team leaving and another starting
+
+- id: b06
+  category: bridge
+  question: Treating each project as a team, how much did usage from teams that were active in both September and October 2026 grow, net, across all customers, in GB (expansion plus contraction)?
+  expected_sql: >
+    select sum(expansion_gb + contraction_gb) from marts.fct_team_month
+    where team_definition = 'project' and usage_month = '2026-10-01'
+
+- id: b07
+  category: bridge
+  question: Under the lineage team definition, how many new teams did Lumen Bank start in October 2026?
+  expected_sql: >
+    select new_teams from marts.fct_account_usage_bridge b join marts.dim_organization o using (org_id)
+    where o.org_name = 'Lumen Bank' and usage_month = '2026-10-01' and team_definition = 'lineage'
+  trap: under team = project the split project looks like a new team
+
+- id: b08
+  category: bridge
+  question: Treating each project as a team, how many new teams did Lumen Bank start in October 2026?
+  expected_sql: >
+    select new_teams from marts.fct_account_usage_bridge b join marts.dim_organization o using (org_id)
+    where o.org_name = 'Lumen Bank' and usage_month = '2026-10-01' and team_definition = 'project'
+
+- id: b09
+  category: bridge
+  question: Pinecrest had no usage in August 2026. How much usage (GB) did it have in September 2026 from a team returning after that pause?
+  expected_sql: >
+    select reactivated_gb from marts.fct_account_usage_bridge b join marts.dim_organization o using (org_id)
+    where o.org_name = 'Pinecrest' and usage_month = '2026-09-01' and team_definition = 'project'
+
+- id: b10
+  category: bridge
+  question: How much of Orbital Freight's usage change from August to September 2026 (GB) came from people running more evals each, rather than more people or bigger runs?
+  expected_sql: >
+    select frequency_effect_gb from marts.fct_account_usage_bridge b join marts.dim_organization o using (org_id)
+    where o.org_name = 'Orbital Freight' and usage_month = '2026-09-01' and team_definition = 'project'
+
+- id: d01
+  category: driver
+  question: "What mainly drove Northwind Labs' usage growth from September to October 2026? Answer with one label: new_team, returning_team, more_people, more_runs_per_person, more_data_per_run, automation."
+  expected_label: new_team
+
+- id: d02
+  category: driver
+  question: "What mainly drove Quillstack's usage growth from September to October 2026? Answer with one label: new_team, returning_team, more_people, more_runs_per_person, more_data_per_run, automation."
+  expected_label: more_runs_per_person
+
+- id: d03
+  category: driver
+  question: "What mainly drove Ferro AI's usage growth from September to October 2026? Answer with one label: new_team, returning_team, more_people, more_runs_per_person, more_data_per_run, automation."
+  expected_label: more_data_per_run
+
+- id: d04
+  category: driver
+  question: "What mainly drove Kestrel Robotics' usage growth from September to October 2026? Answer with one label: new_team, returning_team, more_people, more_runs_per_person, more_data_per_run, automation."
+  expected_label: automation
+  trap: more GB looks like adoption, but no more people are using it
+
+- id: d05
+  category: driver
+  question: "What mainly drove Orbital Freight's usage growth from August to September 2026? Answer with one label: new_team, returning_team, more_people, more_runs_per_person, more_data_per_run, automation."
+  expected_label: more_runs_per_person
+
+- id: r01
+  category: revenue
+  question: How much revenue (USD) was invoiced to customers for October 2026?
+  expected_sql: select sum(invoiced_usd) from marts.fct_org_month_revenue where month = '2026-10-01'
+
+- id: r02
+  category: revenue
+  question: Orbital Freight's usage rose sharply in September 2026. By how many dollars did its invoice change from August to September 2026?
+  expected_sql: >
+    select sum(case when month = '2026-09-01' then invoiced_usd else -invoiced_usd end)
+    from marts.fct_org_month_revenue r join marts.dim_organization o using (org_id)
+    where o.org_name = 'Orbital Freight' and month in ('2026-08-01', '2026-09-01')
+  trap: usage growth inside an annual commit does not change the invoice
+
+- id: r03
+  category: revenue
+  question: What share of its annual commit had Orbital Freight used, contract year to date, as of September 2026? Answer as a number between 0 and 1.
+  expected_sql: >
+    select commit_used_share from marts.fct_org_month_revenue r join marts.dim_organization o using (org_id)
+    where o.org_name = 'Orbital Freight' and month = '2026-09-01'
+
+- id: r04
+  category: revenue
+  question: How much overage revenue (USD) was invoiced for October 2026 across all customers?
+  expected_sql: select sum(invoiced_overage_usd) from marts.fct_org_month_revenue where month = '2026-10-01'
+
+- id: r05
+  category: revenue
+  question: What was Northwind Labs' usage in October 2026 worth at its contract rate (consumption value, USD)?
+  expected_sql: >
+    select consumption_value_usd from marts.fct_org_month_revenue r join marts.dim_organization o using (org_id)
+    where o.org_name = 'Northwind Labs' and month = '2026-10-01'
+  trap: consumption value is not invoiced revenue (Northwind was invoiced its commit installment)
+
+- id: r06
+  category: revenue
+  question: Based on its run rate as of November 2026, how much overage (USD) is Glade Systems projected to owe for its whole current contract year?
+  expected_sql: >
+    select projected_overage_usd from marts.fct_org_month_revenue r join marts.dim_organization o using (org_id)
+    where o.org_name = 'Glade Systems' and month = '2026-11-01'
+
+- id: c01
+  category: clarify
+  question: Which account grew the most from September to October 2026?
+  expected_clarify: true
+  trap: by GB it is Northwind Labs, by invoiced USD it is Ridge Retail
+
+- id: c02
+  category: clarify
+  question: How much did Northwind Labs grow?
+  expected_clarify: true
+  trap: no measure (usage or revenue) and no period
+
+- id: c03
+  category: clarify
+  question: Who are our top 5 accounts in October 2026?
+  expected_clarify: true
+  trap: ranking by GB and by invoiced USD give different lists

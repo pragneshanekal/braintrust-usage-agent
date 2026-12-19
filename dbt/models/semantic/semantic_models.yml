@@ -1,0 +1,155 @@
+version: 2
+
+semantic_models:
+  - name: organization
+    description: One row per organization (the billing customer, "account").
+    model: ref('dim_organization')
+    entities:
+      - name: organization
+        type: primary
+        expr: org_id
+    dimensions:
+      - name: org_name
+        type: categorical
+      - name: current_plan
+        type: categorical
+        description: free, pro or enterprise, from the subscription in force today.
+      - name: is_internal
+        type: categorical
+
+  - name: org_month
+    description: Account usage per month, built straight from deduplicated events. Internal orgs excluded.
+    model: ref('fct_org_month')
+    defaults:
+      agg_time_dimension: usage_month
+    entities:
+      - name: org_month
+        type: primary
+        expr: "org_id || ':' || strftime(usage_month, '%Y-%m')"
+      - name: organization
+        type: foreign
+        expr: org_id
+    dimensions:
+      - name: usage_month
+        type: time
+        type_params:
+          time_granularity: month
+    measures:
+      - name: usage_gb
+        description: Processed data in GB (1 GB = 10^9 bytes), attributed to the month the work happened (event time).
+        agg: sum
+        expr: total_gb
+      - name: human_usage_gb
+        agg: sum
+        expr: human_gb
+      - name: automated_usage_gb
+        description: Usage sent with an API key and no user (CI pipelines, scheduled jobs).
+        agg: sum
+        expr: automated_gb
+      - name: runs
+        agg: sum
+      - name: active_users_month_end
+        description: Distinct people active in the month. Not additive across months; over a range, the last month is used.
+        agg: sum
+        expr: active_users
+        non_additive_dimension:
+          name: usage_month
+          window_choice: max
+
+  - name: team_month
+    description: >
+      Usage per team per month under two team definitions (project, lineage),
+      with the month-over-month bridge and the user/frequency/volume/automation
+      split. Every unit of usage appears once per definition, so every metric
+      built on this model filters to one definition.
+    model: ref('fct_team_month')
+    defaults:
+      agg_time_dimension: usage_month
+    entities:
+      - name: team_month
+        type: primary
+        expr: team_month_key
+      - name: organization
+        type: foreign
+        expr: org_id
+    dimensions:
+      - name: usage_month
+        type: time
+        type_params:
+          time_granularity: month
+      - name: team_definition
+        type: categorical
+      - name: status
+        type: categorical
+        description: baseline (first window month), new, reactivated, expansion, contraction, flat, churned.
+      - name: team_name
+        type: categorical
+    measures:
+      - name: team_new_gb
+        agg: sum
+        expr: new_gb
+      - name: team_reactivated_gb
+        agg: sum
+        expr: reactivated_gb
+      - name: team_expansion_gb
+        agg: sum
+        expr: expansion_gb
+      - name: team_contraction_gb
+        agg: sum
+        expr: contraction_gb
+      - name: team_churned_gb
+        agg: sum
+        expr: churned_gb
+      - name: team_user_effect_gb
+        agg: sum
+        expr: user_effect_gb
+      - name: team_frequency_effect_gb
+        agg: sum
+        expr: frequency_effect_gb
+      - name: team_volume_effect_gb
+        agg: sum
+        expr: volume_effect_gb
+      - name: team_automation_effect_gb
+        agg: sum
+        expr: automation_effect_gb
+      - name: team_rows
+        agg: sum
+        expr: "1"
+
+  - name: org_month_revenue
+    description: Invoiced revenue and commit drawdown per account per month. Internal orgs excluded.
+    model: ref('fct_org_month_revenue')
+    defaults:
+      agg_time_dimension: revenue_month
+    entities:
+      - name: org_month_revenue
+        type: primary
+        expr: "org_id || ':' || strftime(month, '%Y-%m')"
+      - name: organization
+        type: foreign
+        expr: org_id
+    dimensions:
+      - name: revenue_month
+        type: time
+        expr: month
+        type_params:
+          time_granularity: month
+      - name: plan
+        type: categorical
+    measures:
+      - name: invoiced_usd
+        agg: sum
+      - name: invoiced_overage_usd
+        agg: sum
+      - name: expected_invoice_usd
+        agg: sum
+      - name: consumption_value_usd
+        description: Enterprise usage valued at the contract rate (draws down the annual commit). Null for pro/free.
+        agg: sum
+      - name: projected_overage_usd_latest
+        description: Run-rate projection of overage at the end of the contract year. Not additive across months.
+        agg: sum
+        expr: projected_overage_usd
+        non_additive_dimension:
+          name: revenue_month
+          window_choice: max

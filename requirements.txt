@@ -1,0 +1,8 @@
+dbt-core==1.12.8
+dbt-duckdb==1.11.1
+dbt-metricflow==0.16.0
+duckdb
+pyyaml>=6
+anthropic
+braintrust
+autoevals

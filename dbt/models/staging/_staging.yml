@@ -1,0 +1,24 @@
+version: 2
+models:
+  - name: stg_events__usage
+    description: Deduplicated usage events (first delivery wins), typed, with the event-time month.
+    columns:
+      - name: event_id
+        description: Pipeline event id. Repeats in raw (at-least-once delivery); unique here.
+        data_tests: [unique, not_null]
+      - name: usage_month
+        description: Month of event_ts. Usage belongs to when the work happened, not when it arrived.
+      - name: is_automated
+        description: True when the event carries no user (API key, CI, scheduled job).
+      - name: arrived_after_close
+        description: Received more than late_event_grace_days after the end of its month (restates a closed month).
+  - name: stg_billing__subscriptions
+    description: Subscriptions as half-open intervals [valid_from, valid_to).
+    columns:
+      - name: subscription_id
+        data_tests: [unique, not_null]
+      - name: plan
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [free, pro, enterprise]

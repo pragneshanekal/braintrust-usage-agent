@@ -1,0 +1,144 @@
+version: 2
+
+metrics:
+  # ---- usage ---------------------------------------------------------------
+  - name: usage_gb
+    label: Usage (GB processed)
+    description: Processed data in GB (1 GB = 10^9 bytes), by month of the work (event time), deduplicated, internal orgs excluded.
+    type: simple
+    type_params: {measure: usage_gb}
+  - name: human_usage_gb
+    label: Human usage (GB)
+    type: simple
+    type_params: {measure: human_usage_gb}
+  - name: automated_usage_gb
+    label: Automated usage (GB)
+    description: Usage sent with an API key and no user (CI, scheduled jobs). Not a sign of wider adoption.
+    type: simple
+    type_params: {measure: automated_usage_gb}
+  - name: active_users
+    label: Active users
+    description: Distinct people with at least one run in the month. Over a range, the last month's value.
+    type: simple
+    type_params: {measure: active_users_month_end}
+
+  # ---- usage bridge (team = project, the default definition) ----------------
+  - name: new_team_gb
+    label: Usage from new teams
+    description: Usage in a team's first active month. Team = project.
+    type: simple
+    type_params: {measure: team_new_gb}
+    filter: "{{ Dimension('team_month__team_definition') }} = 'project'"
+  - name: reactivated_team_gb
+    label: Usage from returning teams
+    description: Usage of a team active this month, inactive last month, active at some point before.
+    type: simple
+    type_params: {measure: team_reactivated_gb}
+    filter: "{{ Dimension('team_month__team_definition') }} = 'project'"
+  - name: expansion_gb
+    label: Expansion from existing teams
+    type: simple
+    type_params: {measure: team_expansion_gb}
+    filter: "{{ Dimension('team_month__team_definition') }} = 'project'"
+  - name: contraction_gb
+    label: Contraction from existing teams (negative)
+    type: simple
+    type_params: {measure: team_contraction_gb}
+    filter: "{{ Dimension('team_month__team_definition') }} = 'project'"
+  - name: churned_team_gb
+    label: Usage lost from teams that stopped (negative)
+    description: Minus last month's usage of a team with no usage this month.
+    type: simple
+    type_params: {measure: team_churned_gb}
+    filter: "{{ Dimension('team_month__team_definition') }} = 'project'"
+  - name: user_effect_gb
+    label: Change from more/fewer people (existing teams)
+    type: simple
+    type_params: {measure: team_user_effect_gb}
+    filter: "{{ Dimension('team_month__team_definition') }} = 'project'"
+  - name: frequency_effect_gb
+    label: Change from runs per person (existing teams)
+    type: simple
+    type_params: {measure: team_frequency_effect_gb}
+    filter: "{{ Dimension('team_month__team_definition') }} = 'project'"
+  - name: volume_effect_gb
+    label: Change from data per run (existing teams)
+    type: simple
+    type_params: {measure: team_volume_effect_gb}
+    filter: "{{ Dimension('team_month__team_definition') }} = 'project'"
+  - name: automation_effect_gb
+    label: Change from automated runs (existing teams)
+    type: simple
+    type_params: {measure: team_automation_effect_gb}
+    filter: "{{ Dimension('team_month__team_definition') }} = 'project'"
+  - name: new_teams
+    label: New teams
+    type: simple
+    type_params: {measure: team_rows}
+    filter: "{{ Dimension('team_month__team_definition') }} = 'project' and {{ Dimension('team_month__status') }} = 'new'"
+  - name: churned_teams
+    label: Teams that stopped
+    type: simple
+    type_params: {measure: team_rows}
+    filter: "{{ Dimension('team_month__team_definition') }} = 'project' and {{ Dimension('team_month__status') }} = 'churned'"
+  - name: active_teams
+    label: Active teams
+    type: simple
+    type_params: {measure: team_rows}
+    filter: "{{ Dimension('team_month__team_definition') }} = 'project' and {{ Dimension('team_month__status') }} <> 'churned'"
+
+  # ---- the same bridge under team = lineage ---------------------------------
+  - name: new_team_gb_lineage
+    label: Usage from new teams (lineage)
+    description: Like new_team_gb, but a project started mostly by people from an existing project is the same team.
+    type: simple
+    type_params: {measure: team_new_gb}
+    filter: "{{ Dimension('team_month__team_definition') }} = 'lineage'"
+  - name: new_teams_lineage
+    label: New teams (lineage)
+    type: simple
+    type_params: {measure: team_rows}
+    filter: "{{ Dimension('team_month__team_definition') }} = 'lineage' and {{ Dimension('team_month__status') }} = 'new'"
+  - name: expansion_gb_lineage
+    label: Expansion from existing teams (lineage)
+    type: simple
+    type_params: {measure: team_expansion_gb}
+    filter: "{{ Dimension('team_month__team_definition') }} = 'lineage'"
+  - name: contraction_gb_lineage
+    label: Contraction from existing teams (lineage)
+    type: simple
+    type_params: {measure: team_contraction_gb}
+    filter: "{{ Dimension('team_month__team_definition') }} = 'lineage'"
+
+  # ---- revenue ---------------------------------------------------------------
+  - name: invoiced_revenue_usd
+    label: Invoiced revenue (USD)
+    description: What the billing system charged (platform fees, commit installments, overage).
+    type: simple
+    type_params: {measure: invoiced_usd}
+  - name: overage_revenue_usd
+    label: Overage revenue (USD)
+    type: simple
+    type_params: {measure: invoiced_overage_usd}
+  - name: consumption_value_usd
+    label: Consumption value (USD)
+    description: Enterprise usage at the contract rate; draws down the commit. Not revenue.
+    type: simple
+    type_params: {measure: consumption_value_usd}
+  - name: projected_overage_usd
+    label: Projected overage at contract-year end (USD)
+    type: simple
+    type_params: {measure: projected_overage_usd_latest}
+  - name: invoice_variance_usd
+    label: Invoiced minus expected (USD)
+    description: Billing system charge minus the charge recomputed from usage and contract terms.
+    type: derived
+    type_params:
+      expr: invoiced - expected
+      metrics:
+        - {name: invoiced_revenue_usd, alias: invoiced}
+        - {name: expected_invoice_usd, alias: expected}
+  - name: expected_invoice_usd
+    label: Expected invoice (USD)
+    type: simple
+    type_params: {measure: expected_invoice_usd}
